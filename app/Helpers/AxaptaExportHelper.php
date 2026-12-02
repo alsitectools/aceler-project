@@ -145,26 +145,34 @@ class AxaptaExportHelper
     }
 
     /**
-     * Referencia tal como se manda a Axapta (en prueba): la letra O/X (con M.O / sin M.O) va
-     * delante, después la delegación y después el año de 2 cifras, seguido del resto igual.
-     * Las tareas nuevas ya se guardan así (OEN26014A0.0-00) y se mandan tal cual. Las anteriores,
-     * guardadas como año + delegación + O/X, se reordenan al enviarlas:
-     *   26ENO014A0.0-00 => OEN26014A0.0-00      26PEX001D2.1 => XPE26001D2.1
-     * Las referencias sin O/X (formato más antiguo) se mandan tal cual.
+     * Referencia tal como la lee Axapta: último dígito del año + delegación + número de obra,
+     * seguido del resto igual (6EN001A1.1). Axapta saca la delegación de los caracteres 2-3,
+     * así que la O/X (con M.O / sin M.O) de la aplicación no se envía y el año va con 1 cifra:
+     *   OEN26001A1.1 => 6EN001A1.1      (formato actual de la aplicación)
+     *   26ENO001A1.1 => 6EN001A1.1      (formato anterior: año + delegación + O/X)
+     *   26EN014      => 6EN014          (formato más antiguo, sin O/X)
+     * Lo que no encaja en ninguno (p. ej. ya en 6EN001…) se manda tal cual.
      */
     public static function axaptaReference($referencia, string $delegacion): string
     {
         $ref = self::asciiText($referencia);
-        if ($ref === '' || $delegacion === '') {
+        $deleg = strtoupper(trim($delegacion));
+        if ($ref === '' || $deleg === '') {
             return $ref;
         }
+        $d = preg_quote($deleg, '/');
 
-        return preg_replace_callback(
-            '/^(\d{2})(' . preg_quote(strtoupper($delegacion), '/') . ')([OX])/i',
-            fn ($m) => strtoupper($m[3]) . strtoupper($m[2]) . $m[1],
-            $ref,
-            1
-        );
+        foreach ([
+            '/^[OX]' . $d . '(\d{2})(?=\d)/i' => 1,   // OEN26001…
+            '/^(\d{2})' . $d . '[OX](?=\d)/i' => 1,   // 26ENO001…
+            '/^(\d{2})' . $d . '(?=\d)/i' => 1,       // 26EN001…
+        ] as $pattern => $yearGroup) {
+            if (preg_match($pattern, $ref, $m)) {
+                return substr($m[$yearGroup], -1) . $deleg . substr($ref, strlen($m[0]));
+            }
+        }
+
+        return $ref;
     }
 
     /**
@@ -715,7 +723,8 @@ class AxaptaExportHelper
                 $delegacion = (string) $previous->delegacion;
                 $empresa = (string) $previous->empresa;
                 $masterobrasid = (string) $previous->masterobrasid;
-                $ref = (string) $previous->ref;
+                // La referencia se pasa al formato que lee Axapta (las enviadas con O/X delante no las aceptó)
+                $ref = self::axaptaReference((string) $previous->ref, $delegacion);
                 $puntos = (float) $previous->puntos > 0 ? (float) $previous->puntos : null;
             } else {
                 $delegacion = $projectData->delegacion;
