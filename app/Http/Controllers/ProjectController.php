@@ -6596,6 +6596,24 @@ MilestoneFile::create([
         $relatedId = $linkedMilestone ? (int) $linkedMilestone->id : 0;
         $relatedProjectId = $linkedMilestone ? (int) $linkedMilestone->project_id : 0;
 
+        // «Te han asignado un encargo» (4) y «Pendiente de revisión» (5) son personales: solo para una
+        // persona concreta. Nunca se reparten a todo el espacio de trabajo (-2) ni a un usuario vacío.
+        if (in_array((string) $request->ntipe, ['4', '5'], true)) {
+            $recipientId = (int) $request->milestoneAssignedTo;
+            if ($recipientId <= 0 || !User::whereKey($recipientId)->exists()) {
+                \Log::warning('Notificación personal sin destinatario válido: no se envía', [
+                    'ntipe' => $request->ntipe,
+                    'milestoneAssignedTo' => $request->milestoneAssignedTo,
+                    'milestone_id' => $milestoneId,
+                ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Notificación no enviada: no hay un destinatario válido.',
+                ]);
+            }
+        }
+
         if ($request->milestoneAssignedTo != -2) {
             // Crear notificación para el usuario indicado en milestoneAssignedTo
             $notification = new Notification();

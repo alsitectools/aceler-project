@@ -392,9 +392,16 @@
         let milestoneTitle = document.getElementById('milestone-title').value;
         let milestoneParent;
         let milestoneRequestedBy;
-        let milestoneAssignedTo = document.getElementById('req_assing_To').value;
-        if (milestoneAssignedTo === '') {
-            milestoneAssignedTo = -2;
+        // Asignado elegido. Si el buscador está vacío no hay asignado aunque el campo oculto conserve
+        // el anterior (el otro submit lo limpia, pero se ejecuta después de este).
+        const assignSearch = document.getElementById('search-requested-by');
+        let milestoneAssignedTo = (assignSearch && assignSearch.value.trim() === '')
+            ? ''
+            : String(document.getElementById('req_assing_To').value || '').trim();
+        // Sin asignado (p. ej. «Desasignar»): no se avisa a nadie. Antes se convertía en -2 y el
+        // servidor mandaba «Te han asignado un encargo» a todos los miembros del espacio de trabajo.
+        if (milestoneAssignedTo === '' || milestoneAssignedTo === '-2') {
+            return;
         }
         try {
             milestoneParent = document.getElementById('searchProject').value;
@@ -427,7 +434,7 @@
 
         // Aquí ya se tiene el valor correcto en milestoneParent y plannedDate formateado
         let msg = milestoneTitle + ' en ' + milestoneParent + '. La fecha de entrega prevista es ' + plannedDate;
-        let ntipe = (milestoneAssignedTo !== '') ? 4 : 2;
+        let ntipe = 4; // aquí siempre hay un asignado concreto
         if (!msg) return;
         try {
             const response = await fetch("{{ route('notifications.add') }}", {
