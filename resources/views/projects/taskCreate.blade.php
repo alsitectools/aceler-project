@@ -132,8 +132,11 @@
                             style="cursor: pointer;"></i>
                     </label>
                     <div class="d-flex align-items-center gap-1">
-                        <input type="text" class="form-control master-box text-center" maxlength="2" data-master-index="1" readonly placeholder="YY">
+                        {{-- Orden: O/X + delegación, año, número del encargo, … (p. ej. OEN26014A0.0-00).
+                             data-master-index se mantiene (2 = O/X + delegación, 1 = año); la referencia se
+                             compone en el orden en que aparecen los cuadros. --}}
                         <input type="text" class="form-control master-box text-center" maxlength="6" data-master-index="2" placeholder="EN" autocomplete="off">
+                        <input type="text" class="form-control master-box text-center" maxlength="2" data-master-index="1" readonly placeholder="YY">
                         <input type="text" class="form-control master-box master-num text-center" maxlength="3" data-master-index="3" inputmode="numeric" placeholder="000" readonly>
                         <input type="text" class="form-control master-box master-letter ref-manual text-center" maxlength="1" data-master-index="4" placeholder="A">
                         <div class="master-sys-dd ref-manual">
@@ -159,8 +162,7 @@
                         <span class="text-muted" style="font-size:0.72rem; text-transform:uppercase; letter-spacing:.5px;">{{ __('Referencia') }}</span>
                         <div class="font-monospace" style="letter-spacing:1px;" id="referencia-preview">
                             <span class="text-muted">—</span>
-                        </div>
-                    </div>
+                        </div>                    </div>
                     <div class="mt-2 p-2" id="ultimas-refs-block" style="background:#fff; border:1px dashed #dee2e6; border-radius:6px; font-size:0.85rem;">
                         <span class="text-muted" id="ultimas-refs-title" style="font-size:0.72rem; text-transform:uppercase; letter-spacing:.5px;">{{ __('Últimas referencias de este encargo') }}</span>
                         <div class="font-monospace" style="letter-spacing:0.5px;" id="ultimas-refs">
@@ -355,7 +357,8 @@
                 delegCodeValue = delegation;
                 const isSinMo = delegLetter === 'X';
                 const delegBox = $('.master-box[data-master-index="2"]');
-                delegBox.val(delegation ? delegation + delegLetter : '');
+                // La O/X va delante de la delegación: OEN, XSE…
+                delegBox.val(delegation ? delegLetter + delegation : '');
                 delegBox.prop('readonly', isSinMo || delegation !== '');
                 $('.ref-manual').toggleClass('d-none', isSinMo);
                 $('#referencia-help').toggleClass('d-none', isSinMo);
@@ -812,8 +815,8 @@
             '<div class="ref-help">' +
             '<div class="ref-help-example">' +
             '<div class="ref-help-label">{{ __("Ejemplo") }}</div>' +
+            '<code style="color:#6b7280;">OEN</code>' +
             '<code style="color:#6b7280;">26</code>' +
-            '<code style="color:#6b7280;">ENO</code>' +
             '<code style="color:#6b7280;">011</code>' +
             '<code style="color:#fd7e14;">A</code>' +
             '<code style="color:#6f42c1;">3</code>' +
@@ -825,8 +828,8 @@
             '</div>' +
 
             '<div class="ref-help-label"><i class="fa-solid fa-lock"></i> {{ __("Se rellena sola") }}</div>' +
+            refHelpRow('#6b7280', 'OEN', '{{ __("Delegación") }}', '{{ __("la del proyecto; la O delante indica que la obra tiene Master Obras (X si no)") }}') +
             refHelpRow('#6b7280', '26', '{{ __("Año") }}', '{{ __("el año en curso") }}') +
-            refHelpRow('#6b7280', 'ENO', '{{ __("Delegación") }}', '{{ __("la del proyecto; la O indica que la obra tiene Master Obras") }}') +
             refHelpRow('#6b7280', '011', '{{ __("Número del encargo") }}', '{{ __("cada encargo de la obra tiene el suyo") }}') +
 
             '<div class="ref-help-label"><i class="fa-solid fa-pen"></i> {{ __("La rellenas tú") }}</div>' +
@@ -863,16 +866,16 @@
             const index = Number($(this).data('master-index'));
             if (index === 2) {
                 let cleaned = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-                // Quitar la letra del final si ya viene tecleada
-                if (delegLetter && cleaned.slice(-1) === delegLetter) {
-                    cleaned = cleaned.slice(0, -1);
+                // La O/X va delante y no se puede borrar: se quita si ya viene y se vuelve a poner
+                if (delegLetter && cleaned.charAt(0) === delegLetter) {
+                    cleaned = cleaned.slice(1);
                 }
                 cleaned = cleaned.slice(0, 5);
                 delegCodeValue = cleaned;
-                this.value = delegLetter ? cleaned + delegLetter : cleaned;
-                // Cursor justo antes de la letra para que no se pueda borrar
+                this.value = delegLetter ? delegLetter + cleaned : cleaned;
+                // Cursor al final, detrás de la delegación
                 if (delegLetter) {
-                    try { this.setSelectionRange(cleaned.length, cleaned.length); } catch (err) {}
+                    try { this.setSelectionRange(this.value.length, this.value.length); } catch (err) {}
                 }
             }
             if (index === 3) {

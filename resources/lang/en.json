@@ -1739,5 +1739,6 @@
     "You can postpone it one last time. We will ask you again in :minutes minutes.": "You can postpone it one last time. We will ask you again in :minutes minutes.",
     "Recalculate": "Recalculate",
     "Calculating what is pending…": "Calculating what is pending…",
-    "Calculated in :seconds s": "Calculated in :seconds s"
+    "Calculated in :seconds s": "Calculated in :seconds s",
+    "la del proyecto; la O delante indica que la obra tiene Master Obras (X si no)": "the project's; the leading O means the jobsite has Master Obras (X if not)"
 }
