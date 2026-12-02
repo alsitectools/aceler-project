@@ -2161,5 +2161,6 @@
     "You can postpone it one last time. We will ask you again in :minutes minutes.": "Puedes posponerlo una última vez. Te lo volveremos a pedir en :minutes minutos.",
     "Recalculate": "Recalcular",
     "Calculating what is pending…": "Calculando lo pendiente…",
-    "Calculated in :seconds s": "Calculado en :seconds s"
+    "Calculated in :seconds s": "Calculado en :seconds s",
+    "la del proyecto; la O delante indica que la obra tiene Master Obras (X si no)": "la del proyecto; la O delante indica que la obra tiene Master Obras (X si no)"
 }

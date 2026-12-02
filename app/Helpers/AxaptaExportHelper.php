@@ -145,9 +145,12 @@ class AxaptaExportHelper
     }
 
     /**
-     * Referencia tal como se manda a Axapta: la de la app sin la letra O/X
-     * (con M.O / sin M.O), que solo es una ayuda para el usuario.
-     * 26ENO004D1.5 => 26EN004D1.5. El año de 2 cifras se mantiene.
+     * Referencia tal como se manda a Axapta (en prueba): la letra O/X (con M.O / sin M.O) va
+     * delante, después la delegación y después el año de 2 cifras, seguido del resto igual.
+     * Las tareas nuevas ya se guardan así (OEN26014A0.0-00) y se mandan tal cual. Las anteriores,
+     * guardadas como año + delegación + O/X, se reordenan al enviarlas:
+     *   26ENO014A0.0-00 => OEN26014A0.0-00      26PEX001D2.1 => XPE26001D2.1
+     * Las referencias sin O/X (formato más antiguo) se mandan tal cual.
      */
     public static function axaptaReference($referencia, string $delegacion): string
     {
@@ -156,7 +159,12 @@ class AxaptaExportHelper
             return $ref;
         }
 
-        return preg_replace('/^(\d{2}' . preg_quote(strtoupper($delegacion), '/') . ')[OX]/i', '$1', $ref, 1);
+        return preg_replace_callback(
+            '/^(\d{2})(' . preg_quote(strtoupper($delegacion), '/') . ')([OX])/i',
+            fn ($m) => strtoupper($m[3]) . strtoupper($m[2]) . $m[1],
+            $ref,
+            1
+        );
     }
 
     /**

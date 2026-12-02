@@ -945,11 +945,28 @@ class ProjectController extends Controller
 
     /**
      * Compone la referencia automática del export a Axapta:
-     * año (yy) + delegación + letra (O si el proyecto tiene ref_mo, X si no) + nº de obra (3 dígitos).
-     * Ejemplo: 26 + EN + O + 001 = 26ENO001
+     * letra (O si el proyecto tiene ref_mo, X si no) + delegación + año (yy) + nº de obra (3 dígitos).
+     * Ejemplo: O + EN + 26 + 001 = OEN26001
      * No incluye la zona, sistema, versión, planos ni desglose.
+     * (Hasta diciembre de 2026 el orden era año + delegación + letra: 26ENO001; ver legacyAutomaticReference.)
      */
     private function buildAutomaticExportReference($milestone, $project): string
+    {
+        $parts = $this->automaticReferenceParts($milestone, $project);
+
+        return $parts ? $parts['letter'] . $parts['delegation'] . $parts['year'] . $parts['obra'] : '';
+    }
+
+    /** La misma referencia automática en el orden anterior (26ENO001): para seguir la numeración de tareas antiguas */
+    private function legacyAutomaticReference($milestone, $project): string
+    {
+        $parts = $this->automaticReferenceParts($milestone, $project);
+
+        return $parts ? $parts['year'] . $parts['delegation'] . $parts['letter'] . $parts['obra'] : '';
+    }
+
+    /** Piezas de la referencia automática: letra O/X, delegación, año (yy) y nº de obra; null sin delegación */
+    private function automaticReferenceParts($milestone, $project): ?array
     {
         $delegationId = trim((string) ($project->ref_delegation ?? ''));
 
@@ -961,18 +978,20 @@ class ProjectController extends Controller
         }
 
         if ($delegationId === '') {
-            return '';
+            return null;
         }
-
-        $year = date('y');
-        $letter = $this->referenceLetter($project);
 
         $obra = '';
         if ($milestone && $milestone->obra_number !== null) {
             $obra = str_pad((string) (int) $milestone->obra_number, 3, '0', STR_PAD_LEFT);
         }
 
-        return $year . strtoupper($delegationId) . $letter . $obra;
+        return [
+            'letter' => $this->referenceLetter($project),
+            'delegation' => strtoupper($delegationId),
+            'year' => date('y'),
+            'obra' => $obra,
+        ];
     }
 
     // FUNCION QUE SE LLAMA AL ESTAR DENTRO DE UN PROYECTO
@@ -2742,7 +2761,7 @@ class ProjectController extends Controller
             $ms->sinmo_next_suffix = $this->sinMoNextSuffixFromRefs(
                 $rows ? $rows->pluck('referencia') : collect(),
                 $rows ? $rows->count() : 0,
-                $base
+                [$base, $this->legacyAutomaticReference($ms, $p)]
             );
         }
 
@@ -2892,7 +2911,7 @@ class ProjectController extends Controller
                 $sinMoSuffix = $this->sinMoNextSuffixFromRefs(
                     Task::where('milestone_id', $selectedMilestone->id)->whereNotNull('referencia')->pluck('referencia'),
                     $msTaskCount,
-                    $sinMoBase
+                    [$sinMoBase, $this->legacyAutomaticReference($selectedMilestone, $project)]
                 );
             }
         }
@@ -4199,10 +4218,13 @@ class ProjectController extends Controller
      * Devuelve 0 cuando el encargo no tiene tasks (referencia base, sin sufijo).
      * Nunca duplica: parte del mayor sufijo existente, por lo que solo reutiliza
      * el número si se borró la última task con ese sufijo.
+     * $bases: la referencia base actual y, opcionalmente, la del orden anterior (26ENX001),
+     * para que la numeración siga aunque las tareas previas del encargo usen el formato viejo.
      */
-    private function sinMoNextSuffixFromRefs($taskRefs, int $taskCount, string $base): int
+    private function sinMoNextSuffixFromRefs($taskRefs, int $taskCount, $bases): int
     {
-        if ($taskCount <= 0 || $base === '') {
+        $bases = array_values(array_filter((array) $bases, fn ($b) => (string) $b !== ''));
+        if ($taskCount <= 0 || !$bases) {
             return 0;
         }
 
@@ -4210,15 +4232,20 @@ class ProjectController extends Controller
 
         foreach ($taskRefs as $ref) {
             $ref = trim((string) $ref);
-
-            if ($ref === '' || strpos($ref, $base) !== 0) {
+            if ($ref === '') {
                 continue;
             }
 
-            $rest = substr($ref, strlen($base));
+            foreach ($bases as $base) {
+                if (strpos($ref, $base) !== 0) {
+                    continue;
+                }
 
-            if ($rest !== '' && preg_match('/^\.(\d+)$/', $rest, $m)) {
-                $max = max($max, (int) $m[1]);
+                $rest = substr($ref, strlen($base));
+
+                if ($rest !== '' && preg_match('/^\.(\d+)$/', $rest, $m)) {
+                    $max = max($max, (int) $m[1]);
+                }
             }
         }
 
@@ -4253,8 +4280,9 @@ class ProjectController extends Controller
             return $referencia;
         }
 
+        // Prefijo en el orden del formulario: O/X + delegación + año (OEN26), seguido del nº de obra
         $letter = $this->referenceLetter($project);
-        $prefix = date('y') . strtoupper($delegationId) . $letter;
+        $prefix = $letter . strtoupper($delegationId) . date('y');
         $referencia = (string) $referencia;
 
         if (strtoupper(substr($referencia, 0, strlen($prefix))) !== $prefix) {
